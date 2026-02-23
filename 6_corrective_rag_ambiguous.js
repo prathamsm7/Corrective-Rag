@@ -16,9 +16,16 @@ import { tavilySearch, rewriteQuery } from "./search.js";
 export async function correctiveRAGV3(query) {
   // 1️⃣ Internal Retrieval
   const retrievalResult = await retrieve(query);
+  console.log("🚀 ~ correctiveRAGV3 ~ retrievalResult structure:", {
+    hasMatches: !!retrievalResult.matches,
+    isArray: Array.isArray(retrievalResult),
+    matchesCount: retrievalResult.matches?.length || (Array.isArray(retrievalResult) ? retrievalResult.length : 0),
+    firstMatch: retrievalResult.matches?.[0] || retrievalResult[0] || null
+  });
 
   // 2️⃣ Refine Internal Context
   const refinedInternal = await refineRetrievedDocsV2(query, retrievalResult);
+  console.log("🚀 ~ correctiveRAGV3 ~ refinedInternal:", refinedInternal)
 
   // 3️⃣ Evaluate Internal Retrieval
   const evaluation = await evaluateRetrieval(query, refinedInternal);
@@ -28,7 +35,8 @@ export async function correctiveRAGV3(query) {
   // ----------------------------------
   // ✅ CASE 1 — CORRECT
   // ----------------------------------
-  if (evaluation.verdict === "CORRECT") {
+  // Note: evaluator returns lowercase, so we check for lowercase
+  if (evaluation.verdict?.toLowerCase() === "correct") {
     const answer = await generateAnswer(query, [refinedInternal]);
 
     return {
@@ -41,7 +49,8 @@ export async function correctiveRAGV3(query) {
   // ----------------------------------
   // ❌ CASE 2 — INCORRECT
   // ----------------------------------
-  if (evaluation.verdict === "INCORRECT") {
+  // Note: evaluator returns lowercase, so we check for lowercase
+  if (evaluation.verdict?.toLowerCase() === "incorrect") {
     console.log("Internal failed → using web");
 
     const rewrittenQuery = await rewriteQuery(query);

@@ -16,6 +16,16 @@ export async function embed(text) {
   return response.data[0].embedding;
 }
 
+function cleanChunk(text) {
+  return text
+    .replace(/[^\x00-\x7F]/g, " ") // remove non-ascii
+    .replace(/\n+/g, " ") // remove line breaks
+    .replace(/\s+/g, " ") // collapse whitespace
+    .replace(/Page\s+\d+/gi, "") // remove page numbers
+    .replace(/^\s+|\s+$/g, "") // trim
+    .trim();
+}
+
 export async function loadPDFDirectory(dirPath) {
   const files = fs.readdirSync(dirPath);
   const pdfFiles = files.filter((file) => file.endsWith(".pdf"));
@@ -43,12 +53,14 @@ export async function chunkDocuments(docs) {
   for (const doc of docs) {
     const split = await splitter.splitText(doc.pageContent);
 
-    for (const chunk of split) {
-      const clean = chunk.replace(/[^\x00-\x7F]/g, " ").trim();
-      chunks.push(clean);
+    for (let chunk of split) {
+      chunk = cleanChunk(chunk);
+
+      chunks.push(chunk);
     }
   }
 
+  console.log(`Valid chunks: ${chunks.length}`);
   return chunks;
 }
 
@@ -98,3 +110,16 @@ export async function generateAnswer(query, context) {
 
   return response.choices[0].message.content;
 }
+
+export async function loadDocs() {
+  console.log("loading docs");
+
+  let docs = await loadPDFDirectory("./docs");
+  console.log("docs loaded", docs.length);
+  let chunks = await chunkDocuments(docs);
+  console.log("docs chunked", chunks.length);
+  ingestDocuments(chunks);
+  console.log("docs ingested");
+}
+
+// loadDocs();
